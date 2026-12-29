@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MelaTag: guardian</title><link rel="stylesheet" href="/style.css"></head><body>
+<header><a href="/">MelaTag</a></header>
+<main>
+<div id="alerts" aria-live="assertive"></div>
+<div class="card" id="warn" hidden><h2 id="warnTitle"></h2><p style="margin:0">Still at the event? Add more time below. You don’t need to print again.</p></div>
+<h1 id="state">Loading…</h1>
+<p id="detail"></p>
+<p id="scan"></p>
+<div id="tag" hidden>
+<div class="band"><div id="qr"></div><div><b>Am I alone?<br>Please scan.</b>You can help me find my family.</div></div>
+<a class="btn" id="print">Print wristband</a>
+<div class="numbers"><button class="second" data-h="6">Add 6 hours</button><button class="second" data-h="24">Add 1 day</button></div>
+<button id="cancel" class="second">Cancel this tag</button>
+</div>
+<div class="card"><h2>Your contact details</h2><p id="contact"></p><p class="quiet">Keep this page open to get alerts. Its link is private, so don’t share it.</p></div>
+<p class="error" id="error" role="alert"></p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const code = location.pathname.split('/').pop(), key = location.hash.slice(1);
+const headers = { 'x-guardian-key': key };
+let seen = null, qrDone = false, sure = false;
+const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+function card(r) { // text is always set with textContent, because the landmark comes from a stranger
+  const el = document.createElement('div'); el.className = 'card alert';
+  const add = (tag, txt) => { const n = document.createElement(tag); n.textContent = txt; el.append(n); return n; };
+  add('h2', 'Your child has been found');
+  add('p', 'Reported at ' + time(r.at));
+  if (r.landmark) add('p', 'Landmark: ' + r.landmark);
+  if (r.lat !== null) { const a = add('a', 'Open location on map'); a.href = 'https://www.google.com/maps?q=' + r.lat + ',' + r.lng; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+  if (r.callback) { const c = add('a', 'Call the finder: ' + r.callback); c.href = 'tel:' + r.callback.replace(/[^+\d]/g, ''); c.style.display = 'block'; }
+  if (!r.landmark && r.lat === null) add('p', 'Waiting for the finder to share the place…');
+  add('p', 'Go to the nearest police post or help desk. If you can’t find your child there, call 112.').style.margin = '12px 0 0';
+  return el;
+}
+async function refresh() {
+  try {
+    const res = await fetch('/api/g/' + code, { headers });
+    const d = await res.json();
+    if (!res.ok) { $('state').textContent = d.error; $('detail').textContent = ''; return; }
+    $('error').textContent = '';
+    const active = d.status === 'active', grace = d.status === 'grace';
+    const soon = active && d.expiresAt - Date.now() < 3600000;
+    $('warn').hidden = !(soon || grace);
+    $('warnTitle').textContent = grace ? 'The event time is over' : 'Your tag ends in less than an hour';
+    $('state').textContent = active ? 'Your tag is active' : grace ? 'Your tag still works for now' : 'This tag is ' + d.status;
+    $('detail').textContent = active ? 'Event time ends on ' + new Date(d.expiresAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '.' : grace ? 'If someone finds your child, you will still get an alert until ' + new Date(d.expiresAt + 86400000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '.' : 'Scanning it no longer sends an alert.';
+    $('tag').hidden = !(active || grace);
+    $('contact').textContent = d.guardian + ', ' + d.phone + (d.showPhone ? '. You chose to show this number to the finder.' : '. The finder can’t see this.');
+    $('scan').textContent = d.scans ? 'Last scanned at ' + time(d.lastScan) + ' (' + d.scans + (d.scans === 1 ? ' scan)' : ' scans)') : 'Not scanned yet.';
+    if (!qrDone) { $('qr').innerHTML = d.qr; qrDone = true; }
+    const now = JSON.stringify(d.reports);
+    if (now !== seen) {
+      if (seen !== null && navigator.vibrate) navigator.vibrate([300, 150, 300]);
+      seen = now; $('alerts').replaceChildren(...d.reports.map(card));
+      if (d.reports.length) { document.title = 'Child found! MelaTag'; scrollTo(0, 0); }
+    }
+  } catch { $('error').textContent = 'No connection. Trying again…'; }
+}
+$('print').href = '/p/' + code + '#' + key;
+document.querySelectorAll('[data-h]').forEach((b) => { b.onclick = async () => {
+  b.disabled = true;
+  await fetch('/api/g/' + code + '/extend', { method: 'POST', headers, body: JSON.stringify({ hours: b.dataset.h }) }).catch(() => {});
+  await refresh(); b.disabled = false;
+}; });
+$('cancel').onclick = async () => {
+  if (!sure) { sure = true; $('cancel').textContent = 'Tap again to cancel for good'; setTimeout(() => { sure = false; $('cancel').textContent = 'Cancel this tag'; }, 4000); return; }
+  await fetch('/api/g/' + code + '/cancel', { method: 'POST', headers }).catch(() => {});
+  refresh();
+};
+refresh(); setInterval(refresh, 2000);
+</script></body></html>

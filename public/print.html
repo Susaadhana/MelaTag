@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MelaTag wristband</title><link rel="stylesheet" href="/style.css">
+<style>
+@page{size:A4 landscape;margin:8mm}
+main{max-width:1100px}
+.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 20px}
+.tools button{width:auto;margin:0;padding:12px 20px}
+.swatch{border:3px solid transparent!important;min-width:104px}
+.swatch[aria-pressed=true]{border-color:var(--night)!important}
+.view{overflow-x:auto}
+#sheet{width:270mm;--c:#F5A623;--t:#2A1433;font-family:"Mukta","Nirmala UI","Noto Sans Devanagari","Noto Sans Telugu",system-ui,sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+#sheet p{margin:0}
+.strip{display:flex;align-items:stretch;width:200mm;height:34mm;border:.4mm dashed #777;background:var(--c);color:var(--t);overflow:hidden}
+.glue{width:24mm;flex:none;background:repeating-linear-gradient(45deg,#fff 0 2mm,#e4e4e4 2mm 4mm);color:#333;font-size:3.4mm;line-height:1.25;display:flex;align-items:center;text-align:center;padding:0 2mm}
+.qr{flex:none;width:30mm;height:30mm;background:#fff;border-radius:2mm;margin:1.6mm 0;padding:1mm}
+.qr svg{display:block;width:100%;height:100%}
+.tail{width:28mm;flex:none}
+.top{display:grid;grid-template-columns:200mm 62mm;gap:7mm 6mm;margin-bottom:7mm}
+.top .how{grid-column:2;grid-row:1/3}
+.words{flex:1;padding:0 0 0 2mm;display:flex;flex-direction:column;justify-content:center}
+.words b{font-size:8.4mm;line-height:1.1}
+.words p{font-size:4.6mm;line-height:1.35}
+.help{flex:none;width:50mm;padding:0 4mm;display:flex;flex-direction:column;justify-content:center}
+.help p{font-size:4mm;line-height:1.3}
+.help b{font-size:6.4mm;line-height:1.2}
+.cards{display:flex;gap:8mm}
+.pocket{width:86mm;height:54mm;border:.4mm dashed #777;background:var(--c);color:var(--t);display:flex;align-items:center;gap:4mm;padding:4mm}
+.pocket .qr{width:38mm;height:38mm;margin:0}
+.pocket b{font-size:6mm;line-height:1.1;display:block;margin-bottom:1.5mm}
+.pocket p{font-size:3.8mm;line-height:1.3}
+.how{font-size:3.8mm;line-height:1.4}
+.how ol{padding-left:5mm}
+@media print{header,.tools,.intro,.error{display:none!important}body{background:#fff}body *{visibility:visible}main{padding:0;margin:0;max-width:none}.view{overflow:visible}}
+</style></head><body>
+<header><a id="home" href="/">MelaTag</a></header>
+<main>
+<div class="intro"><h1>Print the wristband</h1><p>One A4 page gives you a wristband, a spare, and two pocket cards. Pick a colour, then print at 100% size.</p></div>
+<div class="tools" id="tools"><button id="go">Print</button></div>
+<p class="error" id="error" role="alert"></p>
+<div class="view"><div id="sheet" hidden></div></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const code = location.pathname.split('/').pop(), key = location.hash.slice(1);
+$('home').href = '/g/' + code + '#' + key;
+const colours = [['Marigold', '#F5A623', '#2A1433'], ['Pink', '#B01A57', '#FFFFFF'], ['Blue', '#1769AA', '#FFFFFF'], ['White', '#FFFFFF', '#000000']];
+const buttons = colours.map(([name, c, t], i) => {
+  const b = document.createElement('button');
+  b.className = 'swatch'; b.textContent = name; b.style.background = c; b.style.color = t; b.setAttribute('aria-pressed', i === 0);
+  b.onclick = () => { $('sheet').style.setProperty('--c', c); $('sheet').style.setProperty('--t', t); buttons.forEach((x) => x.setAttribute('aria-pressed', x === b)); };
+  $('tools').append(b); return b;
+});
+$('go').onclick = () => print();
+fetch('/api/g/' + code, { headers: { 'x-guardian-key': key } }).then(async (r) => {
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error);
+  const qr = '<div class="qr">' + d.qr + '</div>'; // made by our own server
+  const strip = '<div class="strip"><div class="glue">Tape the other end over this part</div><div class="tail"></div>' +
+    '<div class="words"><b>Am I alone?<br>Please scan.</b><p lang="hi">कृपया स्कैन करें</p><p lang="te">దయచేసి స్కాన్ చేయండి</p></div>' + qr +
+    '<div class="help"><p>Can’t scan? Take me to the police or help desk.</p><b>Call 112</b></div></div>';
+  const card = '<div class="pocket">' + qr + '<div><b>Am I alone? Please scan.</b><p lang="hi">कृपया स्कैन करें</p><p lang="te">దయచేసి స్కాన్ చేయండి</p><p style="margin-top:2mm">Can’t scan?<br><strong>Call 112</strong></p></div></div>';
+  $('sheet').innerHTML = '<div class="top">' + strip + strip + '<div class="how"><strong>How to make it</strong><ol><li>Cut along the dashed lines.</li><li>Cover the band with clear tape to keep water out.</li><li>Wrap it with the QR on the outside. Leave a finger’s space, then tape the end down.</li><li>Put a card in the child’s pocket.</li><li>Scan it once to check it works.</li></ol></div></div><div class="cards">' + card + card + '</div>';
+  $('sheet').hidden = false;
+}).catch((e) => { $('error').textContent = e.message; });
+</script></body></html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MelaTag: create a tag</title><link rel="stylesheet" href="/style.css"></head><body>
+<header>MelaTag</header>
+<main>
+<h1>Make a wristband for your child</h1>
+<p>Whoever finds your child can alert you by scanning it. Your number stays hidden unless you choose to show it.</p>
+<form id="form">
+<label for="guardian">Guardian name</label><input id="guardian" maxlength="60" autocomplete="off" required>
+<label for="phone">Guardian phone</label><input id="phone" type="tel" maxlength="20" autocomplete="off" required>
+<p class="quiet">Demo: use a made-up number. It is stored privately, but no SMS is sent yet.</p>
+<label class="check"><input type="checkbox" id="showPhone"><span>Let the finder call me<small>Shows my number to anyone who scans the band and taps “I found this child”.</small></span></label>
+<label for="hours">How long is the event?</label>
+<select id="hours"><option value="6">6 hours</option><option value="12" selected>12 hours</option><option value="24">1 day</option><option value="72">3 days</option></select>
+<p class="quiet" style="margin-top:6px">You can add more time later. The QR stays the same.</p>
+<button>Create tag</button><p class="error" id="error" role="alert"></p>
+</form>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+$('form').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button');
+  btn.disabled = true; $('error').textContent = '';
+  try {
+    const r = await fetch('/api/tags', { method: 'POST', body: JSON.stringify({ guardian: $('guardian').value, phone: $('phone').value, showPhone: $('showPhone').checked, hours: $('hours').value }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    // The key sits after #, so browsers never send it as part of the address.
+    location.href = '/g/' + d.code + '#' + d.key;
+  } catch (err) { $('error').textContent = err.message; btn.disabled = false; }
+};
+</script></body></html>
