@@ -50,6 +50,7 @@ Anyone with that address can open the demo while the tunnel runs. Use made-up de
 - GPS works only on https and only if the finder allows it. Otherwise they type a landmark.
 - The stored data is not encrypted, and there is no login. Use made-up details.
 - No offline support.
+- not fully done yet
 
 ## AI use
 
