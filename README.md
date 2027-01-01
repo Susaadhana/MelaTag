@@ -65,4 +65,4 @@ Anyone with that address can open the demo while the tunnel runs. Use made-up de
 
 ## AI use
 
-Built with help from Claude (AI).
+Built with AI assistance.
