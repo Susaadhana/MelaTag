@@ -3,12 +3,13 @@
 <title>MelaTag: create a tag</title><link rel="stylesheet" href="/style.css"></head><body>
 <header>MelaTag</header>
 <main>
+<a class="btn demo" href="/demo">See it work in one minute</a>
 <h1>Make a wristband for your child</h1>
 <p>Whoever finds your child can alert you by scanning it. Your number stays hidden unless you choose to show it.</p>
 <form id="form">
 <label for="guardian">Guardian name</label><input id="guardian" maxlength="60" autocomplete="off" required>
 <label for="phone">Guardian phone</label><input id="phone" type="tel" maxlength="20" autocomplete="off" required>
-<p class="quiet">Demo: use a made-up number. It is stored privately, but no SMS is sent yet.</p>
+<p class="quiet">Demo: use a made-up number. It is stored privately, and no SMS is sent.</p>
 <label class="check"><input type="checkbox" id="showPhone"><span>Let the finder call me<small>Shows my number to anyone who scans the band and taps “I found this child”.</small></span></label>
 <label for="hours">How long is the event?</label>
 <select id="hours"><option value="6">6 hours</option><option value="12" selected>12 hours</option><option value="24">1 day</option><option value="72">3 days</option></select>

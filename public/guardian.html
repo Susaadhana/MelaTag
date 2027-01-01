@@ -4,24 +4,31 @@
 <header><a href="/">MelaTag</a></header>
 <main>
 <div id="alerts" aria-live="assertive"></div>
+<button id="safe" hidden>My child is with me now</button>
 <div class="card" id="warn" hidden><h2 id="warnTitle"></h2><p style="margin:0">Still at the event? Add more time below. You don’t need to print again.</p></div>
 <h1 id="state">Loading…</h1>
 <p id="detail"></p>
 <p id="scan"></p>
 <div id="tag" hidden>
+<button id="push" hidden>Alert me even when this page is closed</button>
+<p class="quiet" id="pushMsg" style="margin-top:10px"></p>
 <div class="band"><div id="qr"></div><div><b>Am I alone?<br>Please scan.</b>You can help me find my family.</div></div>
 <a class="btn" id="print">Print wristband</a>
 <div class="numbers"><button class="second" data-h="6">Add 6 hours</button><button class="second" data-h="24">Add 1 day</button></div>
 <button id="cancel" class="second">Cancel this tag</button>
 </div>
-<div class="card"><h2>Your contact details</h2><p id="contact"></p><p class="quiet">Keep this page open to get alerts. Its link is private, so don’t share it.</p></div>
+<div class="card"><h2>Your contact details</h2><p id="contact"></p><p class="quiet">This page’s link is private, so don’t share it.</p></div>
 <p class="error" id="error" role="alert"></p>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-const code = location.pathname.split('/').pop(), key = location.hash.slice(1);
+const code = location.pathname.split('/').pop();
+const saved = (() => { try { return localStorage.getItem(code0()) || ''; } catch { return ''; } })();
+const key = location.hash.slice(1) || saved;
+try { localStorage.setItem(code0(), key); } catch { /* private window */ } // so a notification can reopen this page
+function code0() { return 'melatag-' + location.pathname.split('/').pop(); }
 const headers = { 'x-guardian-key': key };
-let seen = null, qrDone = false, sure = false;
+let pushKey = null, pushReady = false, seen = null, qrDone = false, sure = false;
 const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 function card(r) { // text is always set with textContent, because the landmark comes from a stranger
@@ -46,9 +53,12 @@ async function refresh() {
     const soon = active && d.expiresAt - Date.now() < 3600000;
     $('warn').hidden = !(soon || grace);
     $('warnTitle').textContent = grace ? 'The event time is over' : 'Your tag ends in less than an hour';
-    $('state').textContent = active ? 'Your tag is active' : grace ? 'Your tag still works for now' : 'This tag is ' + d.status;
-    $('detail').textContent = active ? 'Event time ends on ' + new Date(d.expiresAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '.' : grace ? 'If someone finds your child, you will still get an alert until ' + new Date(d.expiresAt + 86400000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '.' : 'Scanning it no longer sends an alert.';
+    $('state').textContent = active ? 'Your tag is active' : grace ? 'Your tag still works for now' : d.status === 'safe' ? 'Your child is back with you' : 'This tag is ' + d.status;
+    $('detail').textContent = active ? 'Event time ends on ' + new Date(d.expiresAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '.' : grace ? 'If someone finds your child, you will still get an alert until ' + new Date(d.expiresAt + 86400000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '.' : d.status === 'safe' ? 'We’re so glad. The band has stopped working, and anyone who scans it sees that the child is safe.' : 'Scanning it no longer sends an alert.';
     $('tag').hidden = !(active || grace);
+    $('safe').hidden = !((active || grace) && d.reports.length);
+    $('alerts').hidden = d.status === 'safe';
+    pushKey = d.pushKey; setupPush();
     $('contact').textContent = d.guardian + ', ' + d.phone + (d.showPhone ? '. You chose to show this number to the finder.' : '. The finder can’t see this.');
     $('scan').textContent = d.scans ? 'Last scanned at ' + time(d.lastScan) + ' (' + d.scans + (d.scans === 1 ? ' scan)' : ' scans)') : 'Not scanned yet.';
     if (!qrDone) { $('qr').innerHTML = d.qr; qrDone = true; }
@@ -71,5 +81,35 @@ $('cancel').onclick = async () => {
   await fetch('/api/g/' + code + '/cancel', { method: 'POST', headers }).catch(() => {});
   refresh();
 };
+$('safe').onclick = async () => {
+  $('safe').disabled = true;
+  await fetch('/api/g/' + code + '/safe', { method: 'POST', headers }).catch(() => {});
+  await refresh(); $('safe').disabled = false;
+};
+// Phone notifications. They need https and a browser that supports them.
+async function setupPush() {
+  if (pushReady) return;
+  pushReady = true;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) { $('pushMsg').textContent = 'Keep this page open to get alerts.'; return; }
+  try { await navigator.serviceWorker.register('/sw.js'); } catch { $('pushMsg').textContent = 'Keep this page open to get alerts.'; return; }
+  if (Notification.permission === 'granted') return turnOn();
+  $('push').hidden = false;
+}
+async function turnOn() {
+  $('push').disabled = true;
+  try {
+    if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked. Keep this page open, or allow them in your browser settings.');
+    const reg = await navigator.serviceWorker.ready;
+    const raw = Uint8Array.from(atob(pushKey.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && String(new Uint8Array(sub.options.applicationServerKey)) !== String(raw)) { await sub.unsubscribe(); sub = null; }
+    sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+    const r = await fetch('/api/g/' + code + '/push', { method: 'POST', headers, body: JSON.stringify({ subscription: sub }) });
+    if (!r.ok) throw new Error((await r.json()).error);
+    $('push').hidden = true; $('pushMsg').textContent = 'Phone alerts are on. You can close this page.';
+  } catch (e) { $('push').hidden = false; $('pushMsg').textContent = /blocked/.test(e.message) ? e.message : 'We couldn’t turn on phone alerts. Keep this page open to get alerts.'; }
+  $('push').disabled = false;
+}
+$('push').onclick = turnOn;
 refresh(); setInterval(refresh, 2000);
 </script></body></html>

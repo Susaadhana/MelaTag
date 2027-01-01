@@ -1,68 +1,123 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MelaTag: help this child</title><link rel="stylesheet" href="/style.css"></head><body>
-<header>MelaTag</header>
+<header class="row"><span>MelaTag</span><span class="langs"><button data-lang="en">English</button><button data-lang="hi" lang="hi">हिन्दी</button><button data-lang="te" lang="te">తెలుగు</button></span></header>
 <main>
-<h1 id="title">Checking the tag…</h1>
+<h1 id="title" aria-live="polite"></h1>
 <p id="msg"></p>
-<div id="step1" hidden><button id="found" class="big">I found this child</button></div>
+<div id="step1" hidden><button id="found" class="big" data-t="found"></button></div>
 <div id="step2" hidden>
-<button id="gps">Share my location</button>
-<label for="landmark">Or type a landmark</label><input id="landmark" maxlength="140" placeholder="Near Gate 2" autocomplete="off">
-<button id="send" class="second">Send landmark</button>
+<button id="gps" data-t="gps"></button>
+<label for="landmark" id="landLabel"></label><input id="landmark" maxlength="140" autocomplete="off">
+<button id="send" class="second" data-t="send"></button>
 </div>
 <div id="step3" hidden>
 <a class="btn" id="call" hidden></a>
-<div id="back"><label for="callback">Want the family to call you? (optional)</label><input id="callback" type="tel" maxlength="20" placeholder="Your phone number" autocomplete="tel">
-<p class="quiet" style="margin:6px 0 0">Only this child’s guardian will see it.</p><button id="sendBack" class="second">Send my number</button></div>
+<div id="back"><label for="callback" data-t="callMe"></label><input id="callback" type="tel" maxlength="20" autocomplete="tel">
+<p class="quiet" style="margin:6px 0 0" data-t="callWho"></p><button id="sendBack" class="second" data-t="sendBack"></button></div>
+<p id="backDone" data-t="backDone" hidden></p>
 </div>
 <p class="error" id="error" role="alert"></p>
-<div class="card"><h2>Keep the child safe</h2><ol><li>Stay with them in a busy, well-lit place.</li><li>Go to the nearest police post or help desk.</li><li>Let the police or help desk hand the child over.</li></ol></div>
-<div class="numbers" style="margin-top:18px"><a href="tel:112">Emergency<br>112</a><a href="tel:1098">Childline<br>1098</a></div>
-<p class="quiet" style="margin-top:18px">To protect the child, this page never shows their name or address.</p>
+<div class="card" id="safety"><h2 data-t="safe"></h2><ol><li data-t="s1"></li><li data-t="s2"></li><li data-t="s3"></li></ol></div>
+<div class="numbers" style="margin-top:18px"><a href="tel:112"><span data-t="emergency"></span><br>112</a><a href="tel:1098"><span data-t="childline"></span><br>1098</a></div>
+<p class="quiet" style="margin-top:18px" data-t="privacy"></p>
 </main>
 <script>
+const WORDS = {
+  en: {
+    checking: ['Checking the tag…', ''], lost: ['This child may be lost', 'Tap the button and we will alert the family.'],
+    sent: ['The alert is sent', 'Now tell the family where the child is.'],
+    thanks: ['Thank you. The family can see where you are', 'Please stay with the child until the police or help desk takes over.'],
+    home: ['This child is back with family', 'Thank you for checking. You don’t need to do anything.'],
+    dead: ['This tag is no longer active', 'We can’t alert the family. If a child needs help, call 112 or go to the police.'],
+    offline: ['No connection', 'If a child needs help, call 112 or go to the nearest police post.'],
+    found: 'I found this child', gps: 'Share my location', orLand: 'Or type a landmark', land: 'Type a nearby landmark', eg: 'Near Gate 2', send: 'Send landmark',
+    callMe: 'Want the family to call you? (optional)', callWho: 'Only this child’s guardian will see it.', phone: 'Your phone number', sendBack: 'Send my number', backDone: 'Your number is sent. The family may call you.', call: 'Call the family: ',
+    safe: 'Keep the child safe', s1: 'Stay with them in a busy, well-lit place.', s2: 'Go to the nearest police post or help desk.', s3: 'Let the police or help desk hand the child over.',
+    emergency: 'Emergency', childline: 'Childline', privacy: 'To protect the child, this page never shows their name or address.',
+    noGps: 'We couldn’t get your location. Please type a landmark.', fail: 'That didn’t work. Please try again, or call 112.', empty: 'Please fill this in first.', badPhone: 'Please enter a valid phone number.',
+  },
+  hi: {
+    checking: ['टैग जाँच रहे हैं…', ''], lost: ['शायद यह बच्चा खो गया है', 'बटन दबाइए, हम परिवार को सूचना भेज देंगे।'],
+    sent: ['सूचना भेज दी गई है', 'अब परिवार को बताइए कि बच्चा कहाँ है।'],
+    thanks: ['धन्यवाद। परिवार को आपकी जगह दिख रही है', 'पुलिस या सहायता केंद्र के आने तक बच्चे के साथ रहिए।'],
+    home: ['यह बच्चा परिवार के पास पहुँच गया है', 'धन्यवाद। अब आपको कुछ करने की ज़रूरत नहीं है।'],
+    dead: ['यह टैग अब चालू नहीं है', 'हम परिवार को सूचना नहीं भेज सकते। बच्चे को मदद चाहिए तो 112 पर कॉल कीजिए या पुलिस के पास जाइए।'],
+    offline: ['इंटरनेट नहीं है', 'बच्चे को मदद चाहिए तो 112 पर कॉल कीजिए या नज़दीकी पुलिस चौकी जाइए।'],
+    found: 'मुझे यह बच्चा मिला है', gps: 'मेरी लोकेशन भेजें', orLand: 'या पास की कोई जगह लिखिए', land: 'पास की कोई जगह लिखिए', eg: 'गेट 2 के पास', send: 'जगह भेजें',
+    callMe: 'क्या परिवार आपको कॉल करे? (वैकल्पिक)', callWho: 'यह नंबर सिर्फ़ बच्चे के अभिभावक को दिखेगा।', phone: 'आपका फ़ोन नंबर', sendBack: 'मेरा नंबर भेजें', backDone: 'आपका नंबर भेज दिया गया है। परिवार आपको कॉल कर सकता है।', call: 'परिवार को कॉल करें: ',
+    safe: 'बच्चे को सुरक्षित रखिए', s1: 'बच्चे के साथ भीड़ वाली, रोशन जगह पर रहिए।', s2: 'नज़दीकी पुलिस चौकी या सहायता केंद्र जाइए।', s3: 'बच्चे को पुलिस या सहायता केंद्र ही परिवार को सौंपे।',
+    emergency: 'आपातकाल', childline: 'चाइल्डलाइन', privacy: 'बच्चे की सुरक्षा के लिए यहाँ उसका नाम या पता नहीं दिखाया जाता।',
+    noGps: 'आपकी लोकेशन नहीं मिली। कृपया पास की कोई जगह लिखिए।', fail: 'यह नहीं हो पाया। फिर कोशिश कीजिए या 112 पर कॉल कीजिए।', empty: 'कृपया पहले इसे भरिए।', badPhone: 'कृपया सही फ़ोन नंबर लिखिए।',
+  },
+  te: {
+    checking: ['ట్యాగ్‌ను చూస్తున్నాం…', ''], lost: ['ఈ చిన్నారి తప్పిపోయి ఉండవచ్చు', 'బటన్ నొక్కండి, మేము కుటుంబానికి తెలియజేస్తాం.'],
+    sent: ['కుటుంబానికి తెలియజేశాం', 'ఇప్పుడు చిన్నారి ఎక్కడ ఉందో చెప్పండి.'],
+    thanks: ['ధన్యవాదాలు. మీరు ఎక్కడ ఉన్నారో కుటుంబానికి కనిపిస్తోంది', 'పోలీసులు లేదా సహాయ కేంద్రం వచ్చే వరకు చిన్నారితోనే ఉండండి.'],
+    home: ['ఈ చిన్నారి కుటుంబాన్ని చేరుకుంది', 'ధన్యవాదాలు. మీరు ఇంకేమీ చేయనవసరం లేదు.'],
+    dead: ['ఈ ట్యాగ్ ఇప్పుడు పనిచేయదు', 'మేము కుటుంబానికి తెలియజేయలేము. చిన్నారికి సహాయం కావాలంటే 112కు కాల్ చేయండి లేదా పోలీసుల దగ్గరకు వెళ్లండి.'],
+    offline: ['ఇంటర్నెట్ లేదు', 'చిన్నారికి సహాయం కావాలంటే 112కు కాల్ చేయండి లేదా దగ్గరలోని పోలీసుల దగ్గరకు వెళ్లండి.'],
+    found: 'ఈ చిన్నారి నాకు కనిపించింది', gps: 'నా లొకేషన్ పంపండి', orLand: 'లేదా దగ్గరలోని గుర్తు రాయండి', land: 'దగ్గరలోని గుర్తు రాయండి', eg: 'గేట్ 2 దగ్గర', send: 'గుర్తు పంపండి',
+    callMe: 'కుటుంబం మీకు కాల్ చేయాలా? (ఐచ్ఛికం)', callWho: 'ఈ నంబర్ చిన్నారి సంరక్షకులకు మాత్రమే కనిపిస్తుంది.', phone: 'మీ ఫోన్ నంబర్', sendBack: 'నా నంబర్ పంపండి', backDone: 'మీ నంబర్ పంపాం. కుటుంబం మీకు కాల్ చేయవచ్చు.', call: 'కుటుంబానికి కాల్ చేయండి: ',
+    safe: 'చిన్నారిని సురక్షితంగా ఉంచండి', s1: 'జనం ఉన్న, వెలుతురు ఉన్న చోట చిన్నారితో ఉండండి.', s2: 'దగ్గరలోని పోలీసులు లేదా సహాయ కేంద్రం దగ్గరకు వెళ్లండి.', s3: 'చిన్నారిని పోలీసులు లేదా సహాయ కేంద్రం ద్వారానే కుటుంబానికి అప్పగించండి.',
+    emergency: 'అత్యవసరం', childline: 'చైల్డ్‌లైన్', privacy: 'చిన్నారి భద్రత కోసం ఈ పేజీలో పేరు, చిరునామా చూపించం.',
+    noGps: 'మీ లొకేషన్ దొరకలేదు. దయచేసి దగ్గరలోని గుర్తు రాయండి.', fail: 'అది పనిచేయలేదు. మళ్లీ ప్రయత్నించండి లేదా 112కు కాల్ చేయండి.', empty: 'దయచేసి ముందు దీన్ని నింపండి.', badPhone: 'దయచేసి సరైన ఫోన్ నంబర్ రాయండి.',
+  },
+};
 const $ = (id) => document.getElementById(id);
 const api = '/api/t/' + location.pathname.split('/').pop();
-let report = null;
 const canLocate = window.isSecureContext && !!navigator.geolocation; // phones only allow location on https
-const say = (t, m) => { $('title').textContent = t; $('msg').textContent = m; };
+let lang = WORDS[(navigator.language || '').slice(0, 2)] ? navigator.language.slice(0, 2) : 'en';
+let screen_ = 'checking', report = null, familyPhone = '', error = '';
+
+function draw() {
+  const w = WORDS[lang];
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach((n) => { n.textContent = w[n.dataset.t]; });
+  document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+  [$('title').textContent, $('msg').textContent] = w[screen_];
+  $('landLabel').textContent = canLocate ? w.orLand : w.land;
+  $('landmark').placeholder = w.eg; $('callback').placeholder = w.phone;
+  $('call').textContent = w.call + familyPhone;
+  $('error').textContent = error && w[error];
+}
+document.querySelectorAll('[data-lang]').forEach((b) => { b.onclick = () => { lang = b.dataset.lang; draw(); }; });
+const show = (s) => { screen_ = s; draw(); };
 async function post(url, body) {
   const r = await fetch(url, { method: 'POST', body: JSON.stringify(body || {}) });
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.error);
-  return d;
+  if (r.status === 410) { $('step1').hidden = $('step2').hidden = $('step3').hidden = true; show('dead'); throw new Error(''); }
+  if (!r.ok) throw new Error('fail');
+  return r.json();
 }
 async function act(btn, fn) {
-  btn.disabled = true; $('error').textContent = '';
-  try { await fn(); } catch (e) { $('error').textContent = e instanceof TypeError ? 'No connection. Please try again, or call 112.' : e.message; }
+  btn.disabled = true; error = ''; draw();
+  try { await fn(); } catch (e) { error = e.message in WORDS.en ? e.message : e.message === '' ? '' : 'fail'; draw(); }
   btn.disabled = false;
 }
-async function place(body) {
-  await post(api + '/found/' + report, body);
-  $('step2').hidden = true;
-  say('Thank you. The family can see where you are', 'Please stay with the child until the police or help desk takes over.');
-}
+async function place(body) { await post(api + '/found/' + report, body); $('step2').hidden = true; show('thanks'); }
 $('found').onclick = () => act($('found'), async () => {
   const d = await post(api + '/found');
   report = d.report;
   $('step1').hidden = true; $('step2').hidden = false; $('step3').hidden = false;
-  if (d.phone) { $('call').hidden = false; $('call').href = 'tel:' + d.phone.replace(/[^+\d]/g, ''); $('call').textContent = 'Call the family: ' + d.phone; }
-  say('The alert is sent', 'Now tell the family where the child is.');
+  if (d.phone) { familyPhone = d.phone; $('call').hidden = false; $('call').href = 'tel:' + d.phone.replace(/[^+\d]/g, ''); }
+  show('sent');
   if (canLocate) $('gps').click(); // the phone still asks the finder for permission
 });
-$('sendBack').onclick = () => act($('sendBack'), async () => {
-  await post(api + '/found/' + report, { callback: $('callback').value });
-  $('back').textContent = 'Your number is sent. The family may call you.';
-});
 $('gps').onclick = () => act($('gps'), async () => {
-  const pos = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, () => no(new Error('We couldn’t get your location. Please type a landmark.')), { enableHighAccuracy: true, timeout: 10000 }));
+  const pos = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, () => no(new Error('noGps')), { enableHighAccuracy: true, timeout: 10000 }));
   await place({ lat: pos.coords.latitude, lng: pos.coords.longitude });
 });
-$('send').onclick = () => act($('send'), () => place({ landmark: $('landmark').value }));
-if (!canLocate) { $('gps').hidden = true; document.querySelector('label[for=landmark]').textContent = 'Type a nearby landmark'; $('send').className = ''; }
-fetch(api).then((r) => r.json()).then(({ status }) => {
-  if (status === 'active' || status === 'grace') { post(api + '/scan').catch(() => {}); $('step1').hidden = false; say('This child may be lost', 'Tap the button and we will alert the family.'); }
-  else say('This tag is no longer active', 'We can’t alert the family. If a child needs help, call 112 or go to the police.');
-}).catch(() => say('No connection', 'If a child needs help, call 112 or go to the nearest police post.'));
+$('send').onclick = () => act($('send'), () => { if (!$('landmark').value.trim()) throw new Error('empty'); return place({ landmark: $('landmark').value }); });
+$('sendBack').onclick = () => act($('sendBack'), async () => {
+  if (!/^\+?[\d\s-]{7,20}$/.test($('callback').value.trim())) throw new Error('badPhone');
+  await post(api + '/found/' + report, { callback: $('callback').value });
+  $('back').hidden = true; $('backDone').hidden = false;
+});
+if (!canLocate) { $('gps').hidden = true; $('send').className = ''; }
+draw();
+fetch(api).then((r) => { if (!r.ok) throw 0; return r.json(); }).then(({ status }) => {
+  if (status === 'active' || status === 'grace') { fetch(api + '/scan', { method: 'POST', body: '{}' }).catch(() => {}); $('step1').hidden = false; show('lost'); }
+  else if (status === 'safe') { $('safety').hidden = true; show('home'); }
+  else show('dead');
+}).catch(() => show('offline'));
 </script></body></html>

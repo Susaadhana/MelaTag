@@ -29,3 +29,9 @@ ol{margin:0;padding-left:22px}
 .band b{font-size:21px;line-height:1.2;display:block}
 [hidden]{display:none!important}
 #warn:not([hidden]){margin-bottom:28px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.langs{display:flex;gap:6px}
+.langs button{width:auto;margin:0;padding:9px 10px;font-size:15px;border-radius:10px;background:transparent;color:var(--cream)}
+.langs button[aria-pressed=true]{background:var(--marigold);color:var(--night)}
+.demo{background:var(--marigold);color:var(--night);margin:0 0 26px}
+#safe{margin:0 0 28px;background:var(--night)}

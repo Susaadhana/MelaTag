@@ -2,7 +2,15 @@
 
 A privacy-first QR wristband for lost children. Team Ctrl C Ctrl V, OpenVerse '26.
 
-## Run it
+**Quick look:** open `/demo` on the live site. It shows the finder's phone and the parent's phone side by side.
+
+## Put it online (Render, free plan)
+
+1. Push this repo to GitHub and sign in to https://render.com with GitHub.
+2. Choose **New > Blueprint** and pick this repo. `render.yaml` sets up the app and its database.
+3. Open the address Render gives you. The free plan sleeps when idle, so the first load can take about a minute.
+
+## Run it on a laptop
 
 1. Install Node.js 18 or newer from https://nodejs.org (LTS version).
 2. Open a terminal in this folder and run `npm install`, then `npm start`.
@@ -35,7 +43,10 @@ Anyone with that address can open the demo while the tunnel runs. Use made-up de
 
 - Server: Node.js with its built-in `http` module. Pages: plain HTML, CSS and JavaScript.
 - QR: the `qrcode` package. The QR holds only a link with a random tag code.
-- Storage: one JSON file (`data/tags.json`).
+- Storage: Postgres when `DATABASE_URL` is set, otherwise one local JSON file.
+- Phone alerts: standard Web Push (`web-push` package). They work with the page closed and hold no personal details.
+- The finder page is in English, Hindi and Telugu.
+- "My child is with me now" stops the tag, and later scans say the child is safe.
 - The finder's page only receives the tag's status. Guardian details need a separate private key.
 - The parent can choose to show their number. It is off by default, and appears only after "I found this child" is tapped.
 - The finder can leave their own number so the family can call them.
@@ -46,11 +57,11 @@ Anyone with that address can open the demo while the tunnel runs. Use made-up de
 
 ## Not done yet
 
-- Alerts show on the guardian page only. There is no SMS, WhatsApp or push.
+- No SMS or WhatsApp. Phone alerts depend on the parent's browser allowing notifications. Otherwise the page must stay open.
+- No organiser dashboard.
 - GPS works only on https and only if the finder allows it. Otherwise they type a landmark.
-- The stored data is not encrypted, and there is no login. Use made-up details.
+- The app does not encrypt stored details itself, and there is no login. Use made-up details.
 - No offline support.
-- not fully done yet
 
 ## AI use
 

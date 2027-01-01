@@ -3,7 +3,9 @@ const assert = require('node:assert');
 const os = require('os'), path = require('path'), fs = require('fs');
 const DATA = path.join(os.tmpdir(), `melatag-${process.pid}.json`);
 process.env.DATA_FILE = DATA;
-const { server } = require('./server');
+const { server, start } = require('./server');
+const store = require('./store');
+const push = require('./push');
 let base;
 const call = async (method, url, body, headers) => {
   const r = await fetch(base + url, { method, headers, body: body && JSON.stringify(body) });
@@ -11,8 +13,8 @@ const call = async (method, url, body, headers) => {
   return { code: r.status, raw, body: JSON.parse(raw) };
 };
 const make = async () => (await call('POST', '/api/tags', { guardian: 'Test Parent', phone: '9999900000', hours: 6 })).body;
-test.before(() => new Promise((r) => server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; r(); })));
-test.after(() => { server.close(); fs.rmSync(DATA, { force: true }); });
+test.before(async () => { await start(0); base = `http://127.0.0.1:${server.address().port}`; });
+test.after(async () => { server.close(); await store.close(); fs.rmSync(DATA, { force: true }); });
 
 test('a report reaches the guardian with the landmark', async () => {
   const { code, key } = await make();
@@ -78,4 +80,34 @@ test('the guardian can add time, even after expiry, but not to a cancelled tag',
   assert.equal((await call('GET', `/api/t/${code}`)).body.status, 'active');
   await call('POST', `/api/g/${code}/cancel`, {}, h);
   assert.equal((await call('POST', `/api/g/${code}/extend`, { hours: 6 }, h)).code, 410);
+});
+test('the guardian can mark the child safe, and the tag then stops', async () => {
+  const { code, key } = await make();
+  assert.equal((await call('POST', `/api/g/${code}/safe`, {})).code, 403);
+  await call('POST', `/api/g/${code}/safe`, {}, { 'x-guardian-key': key });
+  assert.equal((await call('GET', `/api/t/${code}`)).body.status, 'safe');
+  assert.equal((await call('POST', `/api/t/${code}/found`, {})).code, 410);
+});
+test('phone alerts go only to real push services and hold no personal details', async (t) => {
+  const { code, key } = await make();
+  const h = { 'x-guardian-key': key };
+  const keys = { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) };
+  const sent = [];
+  t.mock.method(push, 'send', async (s, payload) => { sent.push([s.endpoint, payload]); });
+  for (const endpoint of ['http://fcm.googleapis.com/x', 'https://localhost/x', 'https://fcm.googleapis.com.evil.com/x']) {
+    assert.equal((await call('POST', `/api/g/${code}/push`, { subscription: { endpoint, keys } }, h)).code, 400);
+  }
+  const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys };
+  assert.equal((await call('POST', `/api/g/${code}/push`, { subscription })).code, 403);
+  assert.equal((await call('POST', `/api/g/${code}/push`, { subscription }, h)).code, 200);
+  const { body } = await call('POST', `/api/t/${code}/found`, {});
+  await call('POST', `/api/t/${code}/found/${body.report}`, { landmark: 'Near Gate 2' });
+  assert.equal(sent.length, 2);
+  assert.doesNotMatch(JSON.stringify(sent), /Test Parent|9999900000|Gate 2/);
+});
+test('a failed phone alert does not stop the report', async (t) => {
+  const { code, key } = await make();
+  t.mock.method(push, 'send', async () => { throw new Error('offline'); });
+  await call('POST', `/api/g/${code}/push`, { subscription: { endpoint: 'https://fcm.googleapis.com/x', keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } } }, { 'x-guardian-key': key });
+  assert.equal((await call('POST', `/api/t/${code}/found`, {})).code, 201);
 });

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MelaTag: try it in one minute</title><link rel="stylesheet" href="/style.css">
+<style>
+main{max-width:1080px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:28px;margin-top:20px}
+.two h2{margin:0 0 4px}
+iframe{width:100%;height:640px;border:10px solid var(--night);border-radius:34px;background:var(--cream);display:block;margin-top:12px}
+main>button{width:auto;padding:13px 22px}
+</style></head><body>
+<header><a href="/">MelaTag</a></header>
+<main>
+<h1>Try it in one minute</h1>
+<p>A stranger has just scanned a lost child’s wristband. Tap “I found this child” on the left and watch the parent’s phone on the right. You can also scan the QR with your own phone.</p>
+<p class="error" id="error" role="alert"></p>
+<div class="two">
+<section><h2>The finder’s phone</h2><p class="quiet" style="margin:0">What a stranger sees after scanning</p><iframe id="finder" title="Finder's phone"></iframe></section>
+<section><h2>The parent’s phone</h2><p class="quiet" style="margin:0">Private. Made-up details</p><iframe id="parent" title="Parent's phone"></iframe></section>
+</div>
+<button id="again" class="second">Start again with a new tag</button>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+async function start() {
+  $('error').textContent = ''; $('again').disabled = true;
+  try {
+    const r = await fetch('/api/tags', { method: 'POST', body: JSON.stringify({ guardian: 'Demo Parent', phone: '00000 00000', hours: 6 }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    $('parent').src = '/g/' + d.code + '#' + d.key;
+    $('finder').src = '/t/' + d.code;
+  } catch (e) { $('error').textContent = e instanceof TypeError ? 'No connection. Please try again.' : e.message; }
+  $('again').disabled = false;
+}
+$('again').onclick = start; start();
+</script></body></html>
