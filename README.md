@@ -2,7 +2,7 @@
 
 A privacy-first QR wristband for lost children. Team Ctrl C Ctrl V, OpenVerse '26.
 
-**Quick look:** open `/demo` on the live site. It shows the finder's phone and the parent's phone side by side.
+**Quick look:** [melatag.onrender.com/demo](https://melatag.onrender.com/demo) (the first load can take about a minute). It shows the finder's phone and the parent's phone side by side.
 
 ## Put it online (Render, free plan)
 
@@ -51,6 +51,7 @@ Anyone with that address can open the demo while the tunnel runs. Use made-up de
 - The parent can choose to show their number. It is off by default, and appears only after "I found this child" is tapped.
 - The finder can leave their own number so the family can call them.
 - The guardian page shows when the tag was last scanned.
+- If the parent closes their page, the home page on the same phone takes them back to their active tags.
 - The parent can add time to a tag without printing a new QR.
 - An expired tag can still raise an alert for 24 hours, in case the event runs late. A cancelled tag stops at once.
 - After those 24 hours the tag stops and its data is deleted, while the server is running or when it next starts.
