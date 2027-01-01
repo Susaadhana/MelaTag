@@ -4,6 +4,7 @@
 <header>MelaTag</header>
 <main>
 <a class="btn demo" href="/demo">See it work in one minute</a>
+<div class="card" id="mine" style="margin:0 0 26px" hidden><h2>Your tags on this phone</h2></div>
 <h1>Make a wristband for your child</h1>
 <p>Whoever finds your child can alert you by scanning it. Your number stays hidden unless you choose to show it.</p>
 <form id="form">
@@ -19,6 +20,24 @@
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
+// Tags made on this phone, so a parent who closed their page can get back to it.
+const mine = () => { try { const v = JSON.parse(localStorage.getItem('melatag-mine')); return Array.isArray(v) ? v : []; } catch { return []; } };
+const keep = (list) => { try { localStorage.setItem('melatag-mine', JSON.stringify(list.slice(0, 5))); } catch { /* private window */ } };
+async function showMine() {
+  for (const { code, key } of mine()) {
+    try {
+      const r = await fetch('/api/g/' + code, { headers: { 'x-guardian-key': key } });
+      const d = r.ok ? await r.json() : {};
+      if (r.status === 403 || (r.ok && d.status !== 'active' && d.status !== 'grace')) { keep(mine().filter((t) => t.code !== code)); continue; } // stopped or deleted
+      if (!r.ok) continue;
+      const a = document.createElement('a');
+      a.className = 'btn'; a.href = '/g/' + code + '#' + key;
+      a.textContent = d.reports.length ? 'Child found! Open now' : 'Open tag, ends ' + new Date(d.expiresAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+      $('mine').append(a); $('mine').hidden = false;
+    } catch { /* no connection: keep it for next time */ }
+  }
+}
+showMine();
 $('form').onsubmit = async (e) => {
   e.preventDefault();
   const btn = e.target.querySelector('button');
@@ -27,6 +46,7 @@ $('form').onsubmit = async (e) => {
     const r = await fetch('/api/tags', { method: 'POST', body: JSON.stringify({ guardian: $('guardian').value, phone: $('phone').value, showPhone: $('showPhone').checked, hours: $('hours').value }) });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error);
+    keep([{ code: d.code, key: d.key }, ...mine()]);
     // The key sits after #, so browsers never send it as part of the address.
     location.href = '/g/' + d.code + '#' + d.key;
   } catch (err) { $('error').textContent = err.message; btn.disabled = false; }
